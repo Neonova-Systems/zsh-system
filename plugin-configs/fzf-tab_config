@@ -37,7 +37,7 @@ zstyle :fzf-tab:complete:(rm):* fzf-preview '/usr/bin/bat --color=always -p $rea
 zstyle :fzf-tab:complete:(cd|ls|eza|cp):* fzf-preview '/usr/bin/eza -G --all --group-directories-first --icons --color=always $realpath'  # Set previewer that show contents of the folder
 zstyle :fzf-tab:complete:pacman:* fzf-preview '/usr/bin/pacman -Si $word 2>/dev/null'                                           # Set previewer that show information of package
 zstyle :fzf-tab:complete:pacman:* fzf-flags '--height=97%' '--preview-window=right:70%:wrap,border-none'                        # Set extra fzf flags for pacman command
-zstyle :fzf-tab:complete:systemctl-*:* fzf-preview 'SYSTEMD_COLORS=1 systemctl status $word'                                    # Defines previewer service status for systemctl command
+zstyle :fzf-tab:complete:systemctl-*:* fzf-preview 'SYSTEMD_COLORS=1 systemctl ${${words[(R)(--user|--system)]}} status $word'  # Defines previewer service status for systemctl command (honors --user/--system)
 zstyle :fzf-tab:complete:(kill|ps):argument-rest fzf-flags '--preview-window=down:3:wrap,border-none'                           # Set extra fzf flags for kill or ps command
 zstyle :fzf-tab:complete:(kill|ps):argument-rest fzf-preview '[[ $group == "[process ID]" ]] && /usr/bin/ps --pid=$word -o cmd --no-headers -w -w'
 zstyle :fzf-tab:complete:(-complete-|-parameter-|-brace-parameter-|export|unset|expand):* fzf-preview 'for word in ${(P)word};do echo $word;done' # Set previewer that show environment-variable
