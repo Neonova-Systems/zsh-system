@@ -5,21 +5,22 @@ need_installed fzf
 
 paru -S --needed "$@" || {
 	local query="$*"
-	echo "\nAttempting to search for package(s): '${query}'..."
-
+	local answer
+	local edited_query
 	local search_output
-	search_output="$(paru -Ss "$query" 2>/dev/null || true)"
+	local -a selected_package
+
+	answer=$(printf 'Yes\nNo\n' | fzf --height=10 --border-label="Search for '${query}'?") || return 0
+	[[ "${answer}" == "Yes" ]] || return 0
+
+	edited_query=$(print -r -- "${query}" | fzf --print-query --query="${query}" --disabled --height=10 --border-label='Edit search query') || return 0
+	edited_query="${edited_query%%$'\n'*}"
+
+	[[ -z "${edited_query}" ]] && return 0
+
+	search_output="$(paru -Ss "${edited_query}" 2>/dev/null || true)"
 	[[ -z "${search_output}" ]] && { echo "No package results found."; return 1; }
 
-	print -r -- "${search_output}"
-	if [[ -o interactive ]]; then
-		local want_install='y'
-		read -r "want_install?Want to Install from the list? (Y/n) "
-		[[ -z "${want_install}" ]] && want_install='y'
-		[[ "${want_install}" == [nN] ]] && return 0
-	fi
-
-	local -a selected_package
 	selected_package=(
 		${(f)$(
 			print -r -- "${search_output}" \
