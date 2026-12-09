@@ -1,0 +1,12 @@
+#!/usr/bin/env zsh
+# `SYSTEMD_COLORS=1` (config_env.d/systemd_env) makes systemctl color even into
+# a pipe, so `_systemctl` parses ANSI-prefixed unit names and fzf-tab shows raw
+# escapes. Run the systemctl completion with color off; the fzf-tab preview
+# re-enables it with its own SYSTEMD_COLORS=1.
+if (( $+functions[compdef] )); then
+    _systemctl_nocolor() {
+        local -x SYSTEMD_COLORS=0
+        _systemctl "$@"
+    }
+    compdef _systemctl_nocolor systemctl
+fi
