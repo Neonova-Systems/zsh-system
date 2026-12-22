@@ -1,0 +1,13 @@
+#compdef info-package
+local -a pkgs
+local query="${words[CURRENT]}"
+if (( $+commands[paru] )) && [[ -n "$query" ]]; then
+  pkgs=( ${${(f)"$(paru -Ss -- "$query" 2>/dev/null)"}%% *} )
+  pkgs=( ${pkgs#*/} )
+  pkgs=( ${(u)pkgs} )
+fi
+if (( ${#pkgs} )); then
+  compadd -a pkgs
+else
+  _files
+fi

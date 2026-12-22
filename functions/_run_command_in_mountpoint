@@ -1,0 +1,9 @@
+#compdef run_command_in_mountpoint
+if (( CURRENT == 2 )); then
+  local -a mts
+  mts=( ${${(f)"$(lsblk -no MOUNTPOINT 2>/dev/null)"}:#} )
+  mts=( ${mts:#\[*} )
+  if (( ${#mts} )); then compadd -a mts; else _files; fi
+else
+  _files
+fi

@@ -1,0 +1,2 @@
+#compdef extract-this
+_files -g '*.(xz|gz|cbz|epub|zip|bz2|tgz|tbz2|lzma|exe|Z|z|cbr|rar|tar|tar.gz|tar.xz|tar.bz2|7z|arj|cab|chm|deb|dmg|iso|lzh|msi|rpm|udf|wim|xar|zpaq|ace|cba|arc)'
