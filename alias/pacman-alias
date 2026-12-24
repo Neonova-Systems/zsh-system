@@ -1,7 +1,6 @@
 #!/usr/bin/env zsh
 # https://wiki.archlinux.org/index.php/Pacman_Tips
 # alias install-package='paru -S --needed'
-alias update-upgrade='sudo pacman -Syu'
 alias update-repository='sudo pacman -Sy'
 alias remove-package='sudo pacman -Rs'
 alias remove-package-n-configuration='sudo pacman -Rns'

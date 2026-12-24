@@ -1,0 +1,71 @@
+#!/usr/bin/env zsh
+emulate -L zsh; setopt extendedglob warncreateglobal pipefail nounset; unsetopt err_return err_exit # Neutralise sibling errreturn so a failed pacman run stays inspectable
+
+local -i attempt rc answer i
+local capture line owner cpath entry
+local -a owners=() conflict_paths=() path_owner=()
+local -A seen=()
+local qout
+
+for (( attempt = 1; attempt <= 3; attempt++ )); do # Bound update -> conflict -> remove -> retry to three attempts
+	capture="$(mktemp "${TMPDIR:-/tmp}/update-upgrade.XXXXXXXXXX")" || return 1 # Capture pacman output for conflict scanning
+
+	sudo pacman -Syu "$@" 2>&1 | tee "$capture" # Run the update, keeping pacman's output on screen and on disk
+	rc="${pipestatus[1]}" # Pacman's own rc, verbatim
+
+	(( rc == 0 )) && { rm -f -- "$capture"; return 0; } # Clean update: done, no prompt
+
+	if ! grep -qF 'failed to commit transaction (conflicting files)' "$capture"; then # Not a file-conflict failure
+		rm -f -- "$capture"
+		return "$rc" # Original failure: no prompt, no retry
+	fi
+
+	owners=(); conflict_paths=(); path_owner=(); seen=()
+	for line in "${(@f)$(<"$capture")}"; do # Scan captured output line by line
+		if [[ "$line" =~ '^[^[:space:]]+:[[:space:]]([^[:space:]]+)[[:space:]]exists in filesystem \(owned by ([^)]+)\)' ]]; then # "<pkg>: <path> exists in filesystem (owned by <owner>)"
+			cpath="${match[1]}"; owner="${match[2]}"
+		elif [[ "$line" =~ '^[^[:space:]]+:[[:space:]]([^[:space:]]+)[[:space:]]exists in filesystem' ]]; then # Conflicting path with no owner named
+			cpath="${match[1]}"
+			qout="$(sudo pacman -Qo -- "$cpath" 2>/dev/null)" || continue # Resolve the owner ourselves
+			[[ "$qout" =~ 'is owned by ([^[:space:]]+)' ]] || continue
+			owner="${match[1]}"
+		else
+			continue
+		fi
+		conflict_paths+=("$cpath"); path_owner+=("$cpath is owned by $owner")
+		(( ${+seen["$owner"]} )) || { seen["$owner"]=1; owners+=("$owner"); }
+	done
+
+	if (( ${#owners[@]} == 0 )); then # No owner determinable: never guess
+		rm -f -- "$capture"
+		return "$rc"
+	fi
+
+	local prompt="pacman failed: conflicting files"$'\n'
+	for entry in "${path_owner[@]}"; do prompt+="$entry"$'\n'; done
+	prompt+=$'\n'"Remove the owning package(s) and retry the update?"
+
+	if (( $+commands[dialog] )) && [[ -n "${TERM:-}" && -t 0 ]]; then # dialog needs a command, a TERM and a tty
+		dialog --yesno "$prompt" 10 70 # 0 = yes, anything else = no
+		answer=$?
+	else
+		ask-msg "$prompt"; read -q answer # Fallback prompt: ask-msg + read -q (0 = yes)
+		answer=$?
+	fi
+
+	if (( answer != 0 )); then # Declined: no removal, no retry
+		rm -f -- "$capture"
+		return "$rc"
+	fi
+
+	sudo pacman -Rs "${owners[@]}" # Remove owners with pacman's own confirmation, no --noconfirm
+	rc=$?
+	if (( rc != 0 )); then # Removal failed: abort, no retry
+		rm -f -- "$capture"
+		return "$rc"
+	fi
+
+	rm -f -- "$capture" # Owners gone: clean capture and retry the update
+done
+
+return "$rc" # Attempts exhausted: last pacman rc
